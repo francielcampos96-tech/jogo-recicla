@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Jogo da Coleta Seletiva</title>
+<style>
+body {
+    background: #e2ffe7;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin: 0;
+    padding: 20px 0 60px 0;
+}
+
+#gameArea {
+    width: 600px;
+    height: 500px;
+    border: 3px solid #000;
+    margin: 20px auto;
+    position: relative;
+    background: #ffffff;
+    overflow: hidden;
+    box-shadow: 0 0 15px rgba(0,0,0,0.2);
+    border-radius: 10px;
+}
+
+.trash {
+    width: 70px;
+    height: 70px;
+    position: absolute;
+    top: 0;
+    filter: drop-shadow(0 6px 8px rgba(0,0,0,0.25));
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.bin {
+    width: 110px;
+    height: 120px;
+    position: absolute;
+    bottom: 0;
+    border-radius: 10px 10px 0 0;
+    color: white;
+    font-weight: bold;
+    text-shadow: 2px 2px 3px rgba(0,0,0,0.4);
+    display: flex;
+    flex-direction: column;
+    justify-content: center; 
+    align-items: center;     
+    font-size: 14px;
+    gap: 6px;
+    cursor: pointer;
+    padding-top: 6px;
+}
+
+#red { background: linear-gradient(#ff5a5a, #b80000); left: 0; ;}
+#blue { background: linear-gradient(#5a8bff, #0032b8); left: 120px; }
+#yellow { background: linear-gradient(#ffe45a, #b89c00); left: 240px; }
+#brown { background: linear-gradient(#c28b47, #6a3b00); left: 360px; }
+#green { background: linear-gradient(#5aff83, #008b2e); left: 480px; }
+
+img{
+  width: 70px;
+    height: 70px
+}
+.bin img.inner-img {
+    width: 84px;
+    height: 64px;
+    object-fit: contain;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.6);
+    pointer-events: none;
+}
+
+.remove-img {
+    margin-top: 4px;
+    font-size: 11px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    border: none;
+    background: rgba(0,0,0,0.25);
+    color: white;
+    cursor: pointer;
+    display: none;
+}
+
+.bin.has-img .remove-img { display: inline-block; }
+
+#panel {
+    font-size: 18px;
+    margin-top: 10px;
+    background: #fff;
+    padding: 10px;
+    border-radius: 10px;
+    width: 360px;
+    margin-left: auto;
+    margin-right: auto;
+    border: 2px solid #000;
+    box-shadow: 0 0 10px rgba(0,0,0,0.2);
+}
+
+#ranking {
+    margin-top: 20px;
+    background: #fff;
+    padding: 10px;
+    width: 420px;
+    margin-left: auto;
+    margin-right: auto;
+    border-radius: 10px;
+    border: 2px solid #000;
+    box-shadow: 0 0 10px rgba(0,0,0,0.2);
+    min-height: 50px;
+}
+
+#startBtn {
+    padding: 10px 20px;
+    background: #28a745;
+    border: none;
+    color: white;
+    font-size: 18px;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+#startBtn:hover { background: #1f7e35; }
+input#playerName { padding: 8px; font-size: 16px; width: 220px; }
+
+.particle {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+#help { max-width: 800px; margin: 6px auto; color: #333; }
+
+@media (max-width: 640px) { #gameArea { transform: scale(0.9); } }
+</style>
+</head>
+<body>
+
+<h1>Jogo da Coleta Seletiva</h1>
+<p id="help">Controle com ←/→ e ↓ para acelerar. Cada lixo aparece um de cada vez. Tempo: 30s.</p>
+
+<div id="nameBox">
+    <h2>Digite seu nome para começar:</h2>
+    <input id="playerName" type="text" placeholder="Seu nome">
+    <br><br>
+    <button id="startBtn">Iniciar Jogo</button>
+</div>
+
+<div id="panel" style="display:none;">
+    Tempo: <span id="time">30</span>s — Pontos: <span id="score">0</span>
+</div>
+
+<div id="gameArea" style="display:none;" tabindex="0">
+    <div class="bin" id="red"><div>Plástico</div><img src="pngtree-white-recycling-sign-on-black-symbol-sign-arrows-photo-image_365118-Photoroom.png" alt=""></div>
+    <div class="bin" id="blue"><div>Papel</div><img src="pngtree-white-recycling-sign-on-black-symbol-sign-arrows-photo-image_365118-Photoroom.png" alt=""></div>
+    <div class="bin" id="yellow"><div>Metal</div><img src="pngtree-white-recycling-sign-on-black-symbol-sign-arrows-photo-image_365118-Photoroom.png" alt=""></div>
+    <div class="bin" id="brown"><div>Orgânico</div><img src="pngtree-white-recycling-sign-on-black-symbol-sign-arrows-photo-image_365118-Photoroom.png" alt=""></div>
+    <div class="bin" id="green"><div>Vidro</div><img src="pngtree-white-recycling-sign-on-black-symbol-sign-arrows-photo-image_365118-Photoroom.png" alt=""></div>
+</div>
+
+<h2>🏆 Ranking</h2>
+<div id="ranking"></div>
+
+<script>
+let gameActive=false;
+let score=0;
+let timeLeft=30;
+let currentTrash=null;
+let trashSpeed=2;
+let player="";
+let timer=null;
+let moveLeft=false;
+let moveRight=false;
+
+
+const trashImages = {
+    red: ["img2/plastico2-Photoroom.png","img2/plastico3-Photoroom.png","img2/platico1-Photoroom.png"],
+    blue: ["img2/papel-Photoroom.png","img2/papel2-Photoroom.png","img2/papel3-Photoroom.png"],
+    yellow: ["img2/metal1-Photoroom.png","img2/metal2-Photoroom.png","img2/metal4-Photoroom.png"],
+    brown: ["img2/organico2-Photoroom.png","img2/organico3-Photoroom.png","img2/organico4-Photoroom.png"],
+    green: ["img2/vidro1-Photoroom.png","img2/vidro2-Photoroom.png","img2/vidro3-Photoroom.png"]
+};
+
+const correctBin = {red:[0,110],blue:[120,230],yellow:[240,350],brown:[360,470],green:[480,590]};
+
+
+let ranking = [];
+
+
+function saveRanking(name, pts){
+   
+    const existing = ranking.find(r => r.name === name);
+    if(existing){
+        if(pts > existing.pts) existing.pts = pts; 
+    } else {
+        ranking.push({name, pts, date: new Date().toISOString()});
+    }
+   
+    ranking.sort((a,b) => b.pts - a.pts);
+    showRanking();
+}
+
+
+function showRanking(){
+    let html = '';
+    if(ranking.length === 0){
+        html = '<p>Nenhum registro ainda.</p>';
+    } else {
+        ranking.slice(0,10).forEach((r,i) => {
+            html += `<p><b>${i+1}º</b> — ${r.name}: <b>${r.pts}</b> pontos</p>`;
+        });
+    }
+    document.getElementById('ranking').innerHTML = html;
+}
+
+
+ranking = [];
+showRanking();
+
+
+document.addEventListener('keydown', e=>{
+    if(e.key==='a') moveLeft=true;
+    if(e.key==='d') moveRight=true;
+    if(e.key==='s') trashSpeed=10;
+});
+document.addEventListener('keyup', e=>{
+    if(e.key==='a') moveLeft=false;
+    if(e.key==='d') moveRight=false;
+    if(e.key==='s') trashSpeed=2;
+});
+
+function smoothMove(){
+    if(currentTrash){
+        let x=parseInt(currentTrash.style.left)||0;
+        if(moveLeft) x-=6;
+        if(moveRight) x+=6;
+        currentTrash.style.left=Math.max(0,Math.min(540,x))+'px';
+    }
+    requestAnimationFrame(smoothMove);
+}
+requestAnimationFrame(smoothMove);
+
+
+document.getElementById('startBtn').addEventListener('click',startGame);
+
+function startGame(){
+    const name=document.getElementById('playerName').value.trim();
+    if(!name) return alert('Digite um nome!');
+    player=name;
+    document.getElementById('nameBox').style.display='none';
+    document.getElementById('gameArea').style.display='block';
+    document.getElementById('panel').style.display='block';
+    score=0; timeLeft=30;
+    document.getElementById('score').innerText=score;
+    document.getElementById('time').innerText=timeLeft;
+    gameActive=true;
+    spawnTrash();
+    timer=setInterval(()=>{
+        timeLeft--; document.getElementById('time').innerText=timeLeft;
+        if(timeLeft<=0) endGame();
+    },1000);
+}
+
+
+function spawnTrash(){
+    if(!gameActive) return;
+    const types=["red","blue","yellow","brown","green"];
+    const type=types[Math.floor(Math.random()*types.length)];
+    const options=trashImages[type];
+    const imgSrc=options[Math.floor(Math.random()*options.length)];
+    const trash=document.createElement('img');
+    trash.className='trash';
+    trash.dataset.type=type;
+    trash.src=imgSrc;
+    trash.style.left='270px';
+    trash.style.top='0px';
+    trash.draggable=false;
+    document.getElementById('gameArea').appendChild(trash);
+    currentTrash=trash;
+    requestAnimationFrame(fallTrash);
+}
+
+
+function fallTrash(){
+    if(!gameActive || !currentTrash) return;
+    let y=parseInt(currentTrash.style.top)||0;
+    y+=trashSpeed;
+    currentTrash.style.top=y+'px';
+    if(y>350) return checkTrash();
+    requestAnimationFrame(fallTrash);
+}
+
+
+function checkTrash(){
+    if(!currentTrash) return;
+    const x=parseInt(currentTrash.style.left)||0;
+    const type=currentTrash.dataset.type;
+    if(x>=correctBin[type][0] && x<=correctBin[type][1]) score+=10;
+    else score-=5;
+    document.getElementById('score').innerText=score;
+    currentTrash.remove();
+    currentTrash=null;
+    setTimeout(spawnTrash,400);
+}
+
+
+function endGame(){
+    gameActive=false;
+    clearInterval(timer);
+    saveRanking(player,score);
+    showRanking();
+    alert('Tempo acabou! Pontuação final: '+score);
+    document.getElementById('nameBox').style.display='';
+    document.getElementById('gameArea').style.display='none';
+    document.getElementById('panel').style.display='none';
+    if(currentTrash) { currentTrash.remove(); currentTrash=null; }
+}
+</script>
+</body>
+</html>
